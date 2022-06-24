@@ -222,7 +222,7 @@ describe(`Operations | Maker | ${OPERATION_NAMES.maker.INCREASE_MULTIPLE}`, asyn
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const [_, txReceipt] = await executeThroughProxy(
-      system.common.userProxyAddress!,
+      system.common.userProxyAddress,
       {
         address: system.common.operationExecutor.address,
         calldata: system.common.operationExecutor.interface.encodeFunctionData('executeOp', [
