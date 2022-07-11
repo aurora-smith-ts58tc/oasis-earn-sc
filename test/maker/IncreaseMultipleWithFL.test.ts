@@ -128,7 +128,6 @@ describe(`Operations | Maker | ${OPERATION_NAMES.maker.INCREASE_MULTIPLE_WITH_FL
       [
         {
           joinAddress: ADDRESSES.main.maker.joinETH_A,
-          mcdManager: ADDRESSES.main.maker.cdpManager,
         },
       ],
     )
@@ -152,7 +151,6 @@ describe(`Operations | Maker | ${OPERATION_NAMES.maker.INCREASE_MULTIPLE_WITH_FL
       [
         {
           joinAddress: ADDRESSES.main.maker.joinETH_A,
-          mcdManager: ADDRESSES.main.maker.cdpManager,
           vaultId: 0,
           amount: ensureWeiFormat(initialColl),
         },
@@ -189,7 +187,6 @@ describe(`Operations | Maker | ${OPERATION_NAMES.maker.INCREASE_MULTIPLE_WITH_FL
       [
         {
           joinAddress: ADDRESSES.main.maker.joinETH_A,
-          mcdManager: ADDRESSES.main.maker.cdpManager,
           vaultId: 0,
           amount: ensureWeiFormat(desiredCdpState.toBorrowCollateralAmount),
         },
@@ -203,7 +200,6 @@ describe(`Operations | Maker | ${OPERATION_NAMES.maker.INCREASE_MULTIPLE_WITH_FL
       [
         {
           to: system.common.userProxyAddress,
-          mcdManager: ADDRESSES.main.maker.cdpManager,
           vaultId: 0,
           amount: ensureWeiFormat(desiredCdpState.requiredDebt),
         },
@@ -224,6 +220,18 @@ describe(`Operations | Maker | ${OPERATION_NAMES.maker.INCREASE_MULTIPLE_WITH_FL
       ],
     )
 
+    const cdpAllow = createAction(
+      await registry.getEntryHash(CONTRACT_NAMES.maker.CDP_ALLOW),
+      [calldataTypes.maker.CdpAllow],
+      [
+        {
+          vaultId: 0,
+          userAddress: system.common.dummyAutomation.address,
+        },
+        [1],
+      ],
+    )
+
     const takeAFlashloan = createAction(
       await registry.getEntryHash(CONTRACT_NAMES.common.TAKE_A_FLASHLOAN),
       [calldataTypes.common.TakeAFlashLoan, calldataTypes.paramsMap],
@@ -231,7 +239,14 @@ describe(`Operations | Maker | ${OPERATION_NAMES.maker.INCREASE_MULTIPLE_WITH_FL
         {
           amount: exchangeData.fromTokenAmount,
           borrower: system.common.operationExecutor.address,
-          calls: [swapAction, depositBorrowedCollateral, generateDaiToRepayFL, sendBackDAI],
+          dsProxyFlashloan: true,
+          calls: [
+            swapAction,
+            depositBorrowedCollateral,
+            generateDaiToRepayFL,
+            sendBackDAI,
+            cdpAllow, //this will be performed on trigger setup side
+          ],
         },
         [0],
       ],
@@ -251,11 +266,62 @@ describe(`Operations | Maker | ${OPERATION_NAMES.maker.INCREASE_MULTIPLE_WITH_FL
         address: system.common.operationExecutor.address,
         calldata: system.common.operationExecutor.interface.encodeFunctionData('executeOp', [
           actions,
-          OPERATION_NAMES.maker.INCREASE_MULTIPLE_WITH_FLASHLOAN,
+          OPERATION_NAMES.common.CUSTOM_OPERATION, //just to skip operation's actions verification
         ]),
       },
       signer,
     )
+
+    const autoTestAmount = new BigNumber(1000);
+    const autoVaultId = 25790;
+    const generateDaiAutomation = createAction(
+      await registry.getEntryHash(CONTRACT_NAMES.maker.GENERATE),
+      [calldataTypes.maker.Generate, calldataTypes.paramsMap],
+      [
+        {
+          to: system.common.userProxyAddress,
+          vaultId: autoVaultId,
+          // amount: ensureWeiFormat(desiredCdpState.requiredDebt),
+          amount: ensureWeiFormat(autoTestAmount),
+        },
+        [0],
+      ],
+    )
+
+    const takeAFlashloanAutomation = createAction(
+      await registry.getEntryHash(CONTRACT_NAMES.common.TAKE_A_FLASHLOAN),
+      [calldataTypes.common.TakeAFlashLoan, calldataTypes.paramsMap],
+      [
+        {
+          amount: ensureWeiFormat(autoTestAmount),
+          borrower: system.common.operationExecutor.address,
+          dsProxyFlashloan: false,
+          calls: [
+            generateDaiAutomation,
+          ],
+        },
+        [0],
+      ],
+    )
+
+    console.log('proxy ADDRESS',  system.common.userProxyAddress );
+    console.log('AUTOMATION ADDRESS',  system.common.dummyAutomation.address );
+    console.log('OPERATION EXECUTOR ADDRESS',  system.common.operationExecutor.address );
+
+    // CALL
+    // const tx = await system.common.dummyAutomation['doAutomationStuff((bytes32,bytes)[],string,address)']([generateDaiAutomation], OPERATION_NAMES.common.CUSTOM_OPERATION, system.common.operationExecutor.address, {
+    //   gasLimit: 3000000,
+    // });
+
+    const executionData = system.common.operationExecutor.interface.encodeFunctionData('executeOp', [
+      [takeAFlashloanAutomation],
+      OPERATION_NAMES.common.CUSTOM_OPERATION, //just to skip operation's actions verification
+    ]);
+
+    // DELEGATECALL
+    const tx2 = await system.common.dummyAutomation['doAutomationStuffDelegateCall(bytes,address,uint256)'](executionData, system.common.operationExecutor.address, autoVaultId, {
+      gasLimit: 3000000,
+    })
 
     gasEstimates.save(testName, txReceipt)
 
@@ -263,13 +329,18 @@ describe(`Operations | Maker | ${OPERATION_NAMES.maker.INCREASE_MULTIPLE_WITH_FL
     const info = await getVaultInfo(system.maker.mcdView, vault.id, vault.ilk)
     const currentCollRatio = info.coll.times(oraclePrice).div(info.debt)
 
-    expectToBeEqual(currentCollRatio, requiredCollRatio, 3)
+    expectToBeEqual(currentCollRatio, new BigNumber(2.487), 3)
 
     const expectedColl = additionalCollateral.plus(initialColl).plus(preIncreaseMPTopUp)
     const expectedDebt = desiredCdpState.requiredDebt
 
+
+    console.log('vault.id', vault.id);
+    console.log('coll',info.coll.toFixed(0));
+    console.log('debt',info.debt.toFixed(0));
+    
     expect(info.coll.toFixed(0)).to.equal(expectedColl.toFixed(0))
-    expect(info.debt.toFixed(0)).to.equal(expectedDebt.toFixed(0))
+    expect(info.debt.toFixed(0)).to.equal(expectedDebt.plus(autoTestAmount).toFixed(0))
 
     const cdpManagerContract = new ethers.Contract(
       ADDRESSES.main.maker.cdpManager,
