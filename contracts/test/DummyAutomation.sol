@@ -10,6 +10,7 @@ import { Call } from "../core/types/Common.sol";
 import { Address } from "../libs/Address.sol";
 import { IManager } from "../interfaces/maker/IManager.sol";
 import { MCD_MANAGER } from "../core/constants/Maker.sol";
+import { DummyCommand } from "./DummyCommand.sol";
 
 contract DummyAutomation {
   using SafeMath for uint256;
@@ -21,27 +22,16 @@ contract DummyAutomation {
     registry = _registry;
   }
 
-  // call to OperationExecutor
-  // function doAutomationStuff(Call[] memory calls, string calldata operationName, address opExecutorAddress) public  {
-  //     OperationExecutor opExecutor = OperationExecutor(opExecutorAddress);
-  //     opExecutor.executeOp(calls, operationName);
-  // }
-
-  // delegatecall to OperationExecutor
   function doAutomationStuffDelegateCall(
     bytes calldata executionData,
     address opExecutorAddress,
-    uint256 vaultId
+    uint256 vaultId,
+    address commandAddress
   ) public {
+
     IManager manager = IManager(registry.getRegisteredService(MCD_MANAGER));
-
-    manager.cdpAllow(vaultId, opExecutorAddress, 1);
-
-    opExecutorAddress.functionDelegateCall(
-      executionData,
-      "DummyAutomation: low-level delegatecall failed"
-    );
-
-    manager.cdpAllow(vaultId, opExecutorAddress, 0);
+    manager.cdpAllow(vaultId, commandAddress, 1);
+    DummyCommand(commandAddress).execute(executionData, opExecutorAddress);
+    manager.cdpAllow(vaultId, commandAddress, 0);
   }
 }
