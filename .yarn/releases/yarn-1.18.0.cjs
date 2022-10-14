@@ -134362,7 +134362,7 @@ CookieJar.prototype.serialize = function(cb) {
     type = null;
   }
 
-  // update README.md "Serialization Format" if you change this, please!
+  // update Readme.md "Serialization Format" if you change this, please!
   var serialized = {
     // The version of tough-cookie that serialized this jar. Generally a good
     // practice since future versions can make data import decisions based on
@@ -146337,7 +146337,7 @@ VError.MultiError = MultiError;
  *     			if the options in "argv" don't say so
  *
  *     argv		error's constructor arguments, which are to be
- *     			interpreted as described in README.md.  For quick
+ *     			interpreted as described in Readme.md.  For quick
  *     			reference, "argv" has one of the following forms:
  *
  *          [ sprintf_args... ]           (argv[0] is a string)
@@ -146353,7 +146353,7 @@ VError.MultiError = MultiError;
  *    			modified.
  *
  *    shortmessage      result of sprintf(sprintf_args), taking options.strict
- *    			into account as described in README.md.
+ *    			into account as described in Readme.md.
  */
 function parseConstructorArguments(args)
 {
@@ -146434,7 +146434,7 @@ function parseConstructorArguments(args)
 }
 
 /*
- * See README.md for reference documentation.
+ * See Readme.md for reference documentation.
  */
 function VError()
 {
@@ -146705,7 +146705,7 @@ MultiError.prototype.errors = function me_errors()
 
 
 /*
- * See README.md for reference details.
+ * See Readme.md for reference details.
  */
 function WError()
 {
