@@ -5,8 +5,7 @@ import { executeThroughDPMProxy, executeThroughProxy } from '../../../helpers/de
 import { RuntimeConfig } from '../../../helpers/types/common'
 import { amountToWei } from '../../../helpers/utils'
 import { AavePositionStrategy, PositionDetails, StrategiesDependencies } from '../types'
-
-type OpenPositionTypes = Parameters<typeof strategies.aave.open>
+import { OpenPositionTypes } from './openPositionTypes'
 
 async function getStEthEthEarnAAVEPosition(dependencies: OpenPositionTypes[1]) {
   const debtToken = { symbol: 'ETH' as const, precision: 18 }
