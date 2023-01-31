@@ -1,78 +1,100 @@
-import { strategies } from '@oasisdex/oasis-actions'
+import { ADDRESSES, strategies } from '@oasisdex/oasis-actions/src'
 import BigNumber from 'bignumber.js'
 
 import { executeThroughDPMProxy, executeThroughProxy } from '../../../helpers/deploy'
 import { RuntimeConfig } from '../../../helpers/types/common'
-import { amountToWei } from '../../../helpers/utils'
+import { amountToWei, balanceOf } from '../../../helpers/utils'
 import { AavePositionStrategy, PositionDetails, StrategiesDependencies } from '../types'
+import { ETH, MULTIPLE, SLIPPAGE, STETH } from './common'
+import { OpenPositionTypes } from './openPositionTypes'
 
-type OpenPositionTypes = Parameters<typeof strategies.aave.open>
+const transactionAmount = amountToWei(new BigNumber(2), ETH.precision)
 
-async function getStEthEthEarnAAVEPosition(dependencies: OpenPositionTypes[1]) {
-  const debtToken = { symbol: 'ETH' as const, precision: 18 }
-  const collateralToken = { symbol: 'STETH' as const, precision: 18 }
-
+async function openStEthEthEarnAAVEPosition(dependencies: OpenPositionTypes[1]) {
   const args: OpenPositionTypes[0] = {
-    collateralToken: collateralToken,
-    debtToken: debtToken,
-    slippage: new BigNumber(0.1),
+    collateralToken: STETH,
+    debtToken: ETH,
+    slippage: SLIPPAGE,
     depositedByUser: {
       debtToken: {
-        amountInBaseUnit: amountToWei(new BigNumber(10), debtToken.precision),
+        amountInBaseUnit: transactionAmount,
       },
     },
-    multiple: new BigNumber(1.5),
+    multiple: MULTIPLE,
     positionType: 'Earn',
-    collectSwapFeeFrom: 'sourceToken',
   }
 
   return await strategies.aave.open(args, dependencies)
 }
 
-export async function createStEthEthEarnAAVEPosition(
-  proxy: string,
-  isDPM: boolean,
-  dependencies: StrategiesDependencies,
-  config: RuntimeConfig,
-): Promise<PositionDetails> {
+export async function createStEthEthEarnAAVEPosition({
+  proxy,
+  isDPM,
+  use1inch,
+  swapAddress,
+  dependencies,
+  config,
+}: {
+  proxy: string
+  isDPM: boolean
+  use1inch: boolean
+  swapAddress?: string
+  dependencies: StrategiesDependencies
+  config: RuntimeConfig
+}): Promise<PositionDetails> {
   const strategy: AavePositionStrategy = 'STETH/ETH Earn'
 
-  const stEthEthEarnAAVEPosition = await getStEthEthEarnAAVEPosition({
+  if (use1inch && !swapAddress) throw new Error('swapAddress is required when using 1inch')
+
+  const getSwapData = use1inch
+    ? dependencies.getSwapData(swapAddress)
+    : dependencies.getSwapData(new BigNumber(0.979), {
+        from: STETH.precision,
+        to: ETH.precision,
+      })
+
+  const position = await openStEthEthEarnAAVEPosition({
     ...dependencies,
+    getSwapData,
     isDPMProxy: isDPM,
     proxy: proxy,
   })
 
   const proxyFunction = isDPM ? executeThroughDPMProxy : executeThroughProxy
 
+  const feeWalletBalanceBefore = await balanceOf(ADDRESSES.main.WETH, ADDRESSES.main.feeRecipient, {
+    config,
+  })
+
   const [status] = await proxyFunction(
     proxy,
     {
       address: dependencies.contracts.operationExecutor.address,
       calldata: dependencies.contracts.operationExecutor.interface.encodeFunctionData('executeOp', [
-        stEthEthEarnAAVEPosition.transaction.calls,
-        stEthEthEarnAAVEPosition.transaction.operationName,
+        position.transaction.calls,
+        position.transaction.operationName,
       ]),
     },
     config.signer,
-    amountToWei(
-      new BigNumber(10),
-      stEthEthEarnAAVEPosition.simulation.position.debt.precision,
-    ).toString(),
+    transactionAmount.toString(),
   )
 
   if (!status) {
     throw new Error(`Creating ${strategy} position failed`)
   }
 
+  const feeWalletBalanceAfter = await balanceOf(ADDRESSES.main.WETH, ADDRESSES.main.feeRecipient, {
+    config,
+  })
+
   return {
     proxy: proxy,
     getPosition: async () => {
       return await strategies.aave.view(
         {
-          collateralToken: { symbol: 'STETH' as const, precision: 18 },
-          debtToken: { symbol: 'ETH' as const, precision: 18 },
-          proxy: proxy,
+          collateralToken: STETH,
+          debtToken: ETH,
+          proxy,
         },
         {
           addresses: {
@@ -84,5 +106,10 @@ export async function createStEthEthEarnAAVEPosition(
       )
     },
     strategy: 'STETH/ETH Earn',
+    collateralToken: STETH,
+    debtToken: ETH,
+    getSwapData,
+    __openPositionSimulation: position.simulation,
+    __feeWalletBalanceChange: feeWalletBalanceAfter.minus(feeWalletBalanceBefore),
   }
 }
