@@ -1,3 +1,5 @@
+import { CONTRACT_NAMES } from '@oasisdex/oasis-actions/src'
+
 export const config = {
   mpa: {
     core: {
@@ -123,35 +125,43 @@ export const config = {
         history: [],
         constructorArgs: [],
       },
-      AaveBorrow: {
-        name: 'AaveBorrow',
+      AaveV3Borrow: {
+        name: 'AaveV3Borrow',
         deploy: true,
         address: '0x645325494A37d35cf6baFc82C3e6bcE4473F2685',
         serviceRegistryName: 'AaveBorrow_3',
         history: [],
         constructorArgs: ['address:ServiceRegistry'],
       },
-      AaveWithdraw: {
-        name: 'AaveWithdraw',
+      AaveV3Withdraw: {
+        name: 'AaveV3Withdraw',
         deploy: true,
         address: '0xb3f0C5E4012aF22359c9Ab233DABd80cD81F5ec5',
         serviceRegistryName: 'AaveWithdraw_3',
         history: [],
         constructorArgs: ['address:ServiceRegistry'],
       },
-      AaveDeposit: {
-        name: 'AaveDeposit',
+      AaveV3Deposit: {
+        name: 'AaveV3Deposit',
         deploy: true,
         address: '0x2006d4e76A398c78964F7e311BFd7Ccb149EaFE2',
         serviceRegistryName: 'AaveDeposit_3',
         history: [],
         constructorArgs: ['address:ServiceRegistry'],
       },
-      AavePayback: {
-        name: 'AavePayback',
+      AaveV3Payback: {
+        name: 'AaveV3Payback',
         deploy: true,
         address: '0xA0Cb87300aB07D00468704cD8f016F8dE47D8E0A',
         serviceRegistryName: 'AavePayback_3',
+        history: [],
+        constructorArgs: ['address:ServiceRegistry'],
+      },
+      AaveV3SetEMode: {
+        name: 'AaveV3SetEMode',
+        deploy: true,
+        address: '',
+        serviceRegistryName: 'AaveV3SetEMode',
         history: [],
         constructorArgs: ['address:ServiceRegistry'],
       },
@@ -161,39 +171,37 @@ export const config = {
     WETH: {
       name: 'WETH',
       address: '0x4200000000000000000000000000000000000006',
-      serviceRegistryName: 'WETH',
+      serviceRegistryName: CONTRACT_NAMES.common.WETH,
     },
     ETH: {
       name: 'ETH',
       address: '0x4200000000000000000000000000000000000006',
-      serviceRegistryName: 'ETH',
     },
     USDC: {
       name: 'USDC',
       address: '0x7F5c764cBc14f9669B88837ca1490cCa17c31607',
-      serviceRegistryName: 'USDC',
+      serviceRegistryName: CONTRACT_NAMES.common.USDC,
     },
     DAI: {
       name: 'DAI',
       address: '0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1',
-      serviceRegistryName: 'DAI',
+      serviceRegistryName: CONTRACT_NAMES.common.DAI,
     },
     UniswapRouterV3: {
       name: 'UniswapRouterV3',
       address: '0xE592427A0AEce92De3Edee1F18E0157C05861564',
-      serviceRegistryName: 'UniswapRouterV3',
+      serviceRegistryName: CONTRACT_NAMES.common.UNISWAP_ROUTER,
     },
     BalancerVault: {
       name: 'BalancerVault',
       address: '0xBA12222222228d8Ba445958a75a0704d566BF2C8',
-      serviceRegistryName: 'BalancerVault',
+      serviceRegistryName: CONTRACT_NAMES.common.BALANCER_VAULT,
     },
   },
   aave: {
     v3: {
-      AaveOracle: '',
+      AaveOracle: 'AaveOracle',
       Pool: '0x485083b6c6028B11d644A81d580245D97a918F32',
-      AaveProtocolDataProvider: '',
     },
   },
 }
