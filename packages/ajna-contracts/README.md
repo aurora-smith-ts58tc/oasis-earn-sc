@@ -1,19 +1,7 @@
-# Sample Hardhat Project
+# @oasisdex/ajna-contracts
 
-This project demonstrates a basic Hardhat use case. It comes with a sample contract, a test for that contract, and a script that deploys that contract.
-
-Try running some of the following tasks:
-
-```shell
-npx hardhat help
-npx hardhat test
-REPORT_GAS=true npx hardhat test
-npx hardhat node
-npx hardhat run scripts/deploy.ts
+## RUN BEFORE USING DMA-CONTRACTS
+You need to create a symlink, to include `ajna-contracts` in `dma-contracts` for proper solc compilation.
+```bash
+/oasis-earn-sc/packages/dma-contracts$ ln -s ~/absolute_path_to_the_repository/oasis-earn-sc/packages/ajna-contracts/contracts/ajna ./contracts/
 ```
-
-Run 
-```
-git submodule update --init
-```
-to intall all submodules
