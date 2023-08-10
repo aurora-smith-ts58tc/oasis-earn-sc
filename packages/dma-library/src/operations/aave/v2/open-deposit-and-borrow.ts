@@ -27,13 +27,6 @@ export const openDepositAndBorrow: AaveV2OpenDepositBorrowOperation = async (
   addresses,
   network,
 ) => {
-  const positionCreatedEvent = actions.common.positionCreated(network, {
-    protocol,
-    positionType,
-    collateralToken: depositArgs.depositToken,
-    debtToken: borrowArgs.borrowToken,
-  })
-
   const depositCalls = (await deposit(depositArgs, addresses, network)).calls
   const borrowCalls = (await borrow(borrowArgs, addresses, network)).calls
 
@@ -42,6 +35,13 @@ export const openDepositAndBorrow: AaveV2OpenDepositBorrowOperation = async (
       call.skipped = true
     })
   }
+
+  const positionCreatedEvent = actions.common.positionCreated(network, {
+    protocol,
+    positionType,
+    collateralToken: depositArgs.depositToken,
+    debtToken: borrowArgs.borrowToken,
+  })
 
   return {
     calls: [...depositCalls, ...borrowCalls, positionCreatedEvent],
