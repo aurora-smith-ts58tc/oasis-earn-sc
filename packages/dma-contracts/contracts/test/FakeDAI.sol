@@ -4,11 +4,9 @@ pragma solidity 0.8.15;
 import { FakeERC20 } from "./FakeERC20.sol";
 
 /**
-    @title TestERC20MinterPauser
+    @title FakeDAI
 
-    @author Roberto Cano <robercano>
-
-    @notice Mock contract for an ERC20 with minting and pausing capabilities
+    @notice Fake DAI token
  */
 contract FakeDAI is FakeERC20 {
   // solhint-disable-next-line no-empty-blocks
