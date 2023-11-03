@@ -47,7 +47,7 @@ describe.skip('TEST GROUP | MorphoBlue | TEST CATEGORY', async () => {
         hre,
         blockNumber: testBlockNumber,
       },
-      deployMorphoBlueSystem,
+      [deployMorphoBlueSystem],
     )
 
     provider = snapshot.config.provider
@@ -56,11 +56,11 @@ describe.skip('TEST GROUP | MorphoBlue | TEST CATEGORY', async () => {
     config = snapshot.config
     system = snapshot.testSystem.deployment.system
     helpers = snapshot.testSystem.helpers
-    marketsConfig = snapshot.extraDeployment.marketsConfig
-    oraclesConfig = snapshot.extraDeployment.oraclesConfig
-    oraclesDeployment = snapshot.extraDeployment.oraclesDeployment
-    morphoBlue = snapshot.extraDeployment.system
-    supplyConfig = snapshot.extraDeployment.supplyConfig
+    marketsConfig = snapshot.testSystem.extraDeployment.marketsConfig
+    oraclesConfig = snapshot.testSystem.extraDeployment.oraclesConfig
+    oraclesDeployment = snapshot.testSystem.extraDeployment.oraclesDeployment
+    morphoBlue = snapshot.testSystem.extraDeployment.system
+    supplyConfig = snapshot.testSystem.extraDeployment.supplyConfig
 
     WETH = helpers.fakeWETH.connect(owner)
     DAI = helpers.fakeDAI.connect(owner)
