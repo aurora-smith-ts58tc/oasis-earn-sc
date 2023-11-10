@@ -1,6 +1,7 @@
-import { ADDRESSES, Address, Network } from "@deploy-configurations/"
+import { Address } from "@oasisdex/deploy-configurations/types/address"
+import { Network } from "@oasisdex/deploy-configurations/types/network"
+import { ADDRESSES } from "@oasisdex/deploy-configurations/addresses"
 import { SupportedNetowkrs } from "./network"
-
 
 export const tokens = [
     "WETH",
