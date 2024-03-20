@@ -10,8 +10,9 @@ import {
   WETH,
   WETH__factory,
 } from '@abis/types/ethers-contracts'
-import { ADDRESSES } from '@deploy-configurations/addresses'
+import { ADDRESSES, SystemKeys } from '@deploy-configurations/addresses'
 import { DeployedSystem } from '@deploy-configurations/types/deployed-system'
+import { Tokens } from '@deploy-configurations/types/deployment-config'
 import { Network } from '@deploy-configurations/types/network'
 import { getNetwork } from '@deploy-configurations/utils/network'
 import { addressesByNetwork, createDPMAccount } from '@dma-common/test-utils'
@@ -21,7 +22,8 @@ import { restoreSnapshot, Snapshot, TestDeploymentSystem, TestHelpers } from '@d
 import { AaveVersion } from '@dma-library'
 import { AaveLikeStrategyAddresses } from '@dma-library/operations/aave-like'
 import { getAaveLikeSystemContracts } from '@dma-library/protocols/aave-like/utils'
-import { migrateAaveFromEOA } from '@dma-library/strategies/aave/migrate/migrate-from-eoa'
+import { migrateAave } from '@dma-library/strategies/aave/migrate/migrate-from-eoa'
+import { PositionSource } from '@dma-library/strategies/common/migrate'
 import { getCurrentPositionAaveV3 } from '@dma-library/views/aave'
 import { BigNumber as BN } from '@ethersproject/bignumber/lib/bignumber'
 import { SignerWithAddress } from '@nomiclabs/hardhat-ethers/signers'
@@ -29,7 +31,7 @@ import BigNumber from 'bignumber.js'
 import { expect } from 'chai'
 import { ethers } from 'ethers'
 import hre from 'hardhat'
-describe('Migrate | AAVE V3 -> DPM | E2E', async () => {
+describe.only('Migrate | AAVE V3 -> DPM | E2E', async () => {
   /* eslint-disable @typescript-eslint/no-unused-vars */
   let snapshot: Snapshot
   let provider: ethers.providers.JsonRpcProvider
@@ -179,24 +181,28 @@ describe('Migrate | AAVE V3 -> DPM | E2E', async () => {
       },
     )
 
+    // const migrationArgs = {
+    //   aToken: {
+    //     address: AWETH.address,
+    //     amount: new BigNumber(aWETHBalance.toString()),
+    //   },
+    //   vdToken: {
+    //     address: VDUSDC.address,
+    //   },
+    // }
     const migrationArgs = {
-      aToken: {
-        address: AWETH.address,
-        amount: new BigNumber(aWETHBalance.toString()),
-      },
-      vdToken: {
-        address: VDUSDC.address,
-      },
+      collateralToken: { address: WETH.address, symbol: 'WETH' as Tokens, precision: 18 },
+      debtToken: { address: USDC.address, symbol: 'USDC' as Tokens, precision: 18 },
+      positionSource: PositionSource.EOA,
+      sourceAddress: address,
+      protocol: SystemKeys.AAVE,
     }
-
-    const result = await migrateAaveFromEOA(migrationArgs, {
-      protocolType: 'AAVE_V3' as const,
+    const result = await migrateAave(migrationArgs, {
       proxy: dpmAccount.address,
       provider: provider,
       user: address,
-      currentPosition: currentPosition,
       network: Network.MAINNET,
-      addresses: aaveLikeAddresses,
+      operationExecutor: system.OperationExecutor.contract.address,
     })
 
     const tx = await dpmAccount.execute(system.OperationExecutor.contract.address, result.tx.data, {
