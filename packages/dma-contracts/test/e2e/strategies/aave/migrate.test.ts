@@ -1,5 +1,4 @@
 import {
-  AaveOracle,
   AaveProtocolDataProvider,
   AccountImplementation,
   AccountImplementation__factory,
@@ -10,26 +9,25 @@ import {
   WETH,
   WETH__factory,
 } from '@abis/types/ethers-contracts'
-import { ADDRESSES } from '@deploy-configurations/addresses'
+import { ADDRESSES, SystemKeys } from '@deploy-configurations/addresses'
 import { DeployedSystem } from '@deploy-configurations/types/deployed-system'
+import { Tokens } from '@deploy-configurations/types/deployment-config'
 import { Network } from '@deploy-configurations/types/network'
 import { getNetwork } from '@deploy-configurations/utils/network'
 import { addressesByNetwork, createDPMAccount } from '@dma-common/test-utils'
 import { RuntimeConfig } from '@dma-common/types/common'
 import { testBlockNumberForMigrations } from '@dma-contracts/test/config'
-import { restoreSnapshot, Snapshot, TestDeploymentSystem, TestHelpers } from '@dma-contracts/utils'
-import { AaveVersion } from '@dma-library'
+import { restoreSnapshot, Snapshot } from '@dma-contracts/utils'
 import { AaveLikeStrategyAddresses } from '@dma-library/operations/aave-like'
 import { getAaveLikeSystemContracts } from '@dma-library/protocols/aave-like/utils'
-import { migrateAaveFromEOA } from '@dma-library/strategies/aave/migrate/migrate-from-eoa'
-import { getCurrentPositionAaveV3 } from '@dma-library/views/aave'
+import { migrateAave } from '@dma-library/strategies/aave/migrate/migrate-from-eoa'
+import { PositionSource } from '@dma-library/strategies/common/migrate'
 import { BigNumber as BN } from '@ethersproject/bignumber/lib/bignumber'
 import { SignerWithAddress } from '@nomiclabs/hardhat-ethers/signers'
-import BigNumber from 'bignumber.js'
 import { expect } from 'chai'
 import { ethers } from 'ethers'
 import hre from 'hardhat'
-describe('Migrate | AAVE V3 -> DPM | E2E', async () => {
+describe.only('Migrate | AAVE V3 -> DPM | E2E', async () => {
   /* eslint-disable @typescript-eslint/no-unused-vars */
   let snapshot: Snapshot
   let provider: ethers.providers.JsonRpcProvider
@@ -37,16 +35,11 @@ describe('Migrate | AAVE V3 -> DPM | E2E', async () => {
   let address: string
   let WETH: WETH
   let USDC: ERC20
-  let AWETH: ERC20
-  let VDUSDC: ERC20
-  let aaveOracle: AaveOracle
   let aavePoolDataProvider: AaveProtocolDataProvider
   let dpmAccount: AccountImplementation
   let aavePool: Pool
   let config: RuntimeConfig
   let system: DeployedSystem
-  let testSystem: TestDeploymentSystem
-  let helpers: TestHelpers
   let network: Network
   let addresses: ReturnType<typeof addressesByNetwork>
   let aaveLikeAddresses: AaveLikeStrategyAddresses
@@ -73,9 +66,7 @@ describe('Migrate | AAVE V3 -> DPM | E2E', async () => {
     console.log('Address: ', address)
 
     system = snapshot.testSystem.deployment.system
-    testSystem = snapshot.testSystem
     config = snapshot.config
-    helpers = snapshot.testSystem.helpers
 
     network = await getNetwork(config.provider)
 
@@ -99,20 +90,14 @@ describe('Migrate | AAVE V3 -> DPM | E2E', async () => {
     }
 
     // @ts-ignore
-    ;({ oracle: aaveOracle, poolDataProvider: aavePoolDataProvider } =
-      await getAaveLikeSystemContracts(aaveLikeAddresses, config.provider, 'AAVE_V3'))
+    ;({ poolDataProvider: aavePoolDataProvider } = await getAaveLikeSystemContracts(
+      aaveLikeAddresses,
+      config.provider,
+      'AAVE_V3',
+    ))
 
     await system.AccountGuard.contract.setWhitelist(system.OperationExecutor.contract.address, true)
     aavePool = Pool__factory.connect(addresses.pool, config.signer)
-
-    const wethReserveAaveData = await aavePoolDataProvider.getReserveTokensAddresses(WETH.address)
-    const usdcReserveAaveData = await aavePoolDataProvider.getReserveTokensAddresses(USDC.address)
-
-    const aWETHaddress = wethReserveAaveData.aTokenAddress
-    const vdUsdc = usdcReserveAaveData.variableDebtTokenAddress
-
-    AWETH = ERC20__factory.connect(aWETHaddress, signer)
-    VDUSDC = ERC20__factory.connect(vdUsdc, signer)
 
     const [dpmProxy] = await createDPMAccount(system.AccountFactory.contract)
 
@@ -158,50 +143,31 @@ describe('Migrate | AAVE V3 -> DPM | E2E', async () => {
       aaveDebtOnWalletBeforeTransaction.currentVariableDebt.toString(),
     )
 
-    const aWETHBalance = await AWETH.balanceOf(address)
-
-    // approve aWETH to DPM
-    await AWETH.approve(
-      dpmAccount.address,
-      new BigNumber(aWETHBalance.toString()).times(1.01).toFixed(0),
-    ) // we need to approve slightly more than the balance
-
-    const currentPosition = await getCurrentPositionAaveV3(
-      {
-        collateralToken: { symbol: 'WETH', precision: 18 },
-        proxy: address,
-        debtToken: { symbol: 'USDC', precision: 6 },
-      },
-      {
-        addresses: aaveLikeAddresses,
-        provider: provider,
-        protocolVersion: AaveVersion.v3,
-      },
-    )
-
     const migrationArgs = {
-      aToken: {
-        address: AWETH.address,
-        amount: new BigNumber(aWETHBalance.toString()),
-      },
-      vdToken: {
-        address: VDUSDC.address,
-      },
+      collateralToken: { address: WETH.address, symbol: 'WETH' as Tokens, precision: 18 },
+      debtToken: { address: USDC.address, symbol: 'USDC' as Tokens, precision: 18 },
+      positionSource: PositionSource.EOA,
+      sourceAddress: address,
+      protocol: SystemKeys.AAVE,
     }
-
-    const result = await migrateAaveFromEOA(migrationArgs, {
-      protocolType: 'AAVE_V3' as const,
+    const result = await migrateAave(migrationArgs, {
       proxy: dpmAccount.address,
       provider: provider,
       user: address,
-      currentPosition: currentPosition,
       network: Network.MAINNET,
-      addresses: aaveLikeAddresses,
+      operationExecutor: system.OperationExecutor.contract.address,
+      erc20ProxyActions: system.ERC20ProxyActions.contract.address,
     })
 
-    const tx = await dpmAccount.execute(system.OperationExecutor.contract.address, result.tx.data, {
-      gasLimit: 5000000,
-    })
+    await signer.sendTransaction({ to: result.approval.to, data: result.approval.data })
+
+    const tx = await dpmAccount.execute(
+      system.OperationExecutor.contract.address,
+      result.migration.tx.data,
+      {
+        gasLimit: 5000000,
+      },
+    )
 
     await tx.wait()
 
